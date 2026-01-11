@@ -1,0 +1,167 @@
+{
+  "repositories": [
+    {
+      "name": "backend-api",
+      "type": "service",
+      "language": "python",
+      "description": "Core API service",
+      "provides": [
+        "POST /auth/login",
+        "GET /users/:id",
+        "POST /users",
+        "GET /orders",
+        "POST /orders"
+      ],
+      "depends_on": [
+        {
+          "repo": "auth-lib",
+          "type": "library",
+          "confidence": 1.0
+        },
+        {
+          "repo": "database-schemas",
+          "type": "shared_schema",
+          "confidence": 1.0
+        }
+      ]
+    },
+    {
+      "name": "frontend-app",
+      "type": "application",
+      "language": "typescript",
+      "description": "React web application",
+      "provides": [],
+      "depends_on": [
+        {
+          "repo": "backend-api",
+          "type": "api_consumer",
+          "confidence": 1.0,
+          "uses": [
+            "POST /auth/login",
+            "GET /users/:id",
+            "GET /orders",
+            "POST /orders"
+          ]
+        },
+        {
+          "repo": "design-system",
+          "type": "library",
+          "confidence": 1.0
+        }
+      ]
+    },
+    {
+      "name": "mobile-app",
+      "type": "application",
+      "language": "typescript",
+      "description": "React Native mobile app",
+      "provides": [],
+      "depends_on": [
+        {
+          "repo": "backend-api",
+          "type": "api_consumer",
+          "confidence": 1.0,
+          "uses": [
+            "POST /auth/login",
+            "GET /users/:id",
+            "GET /orders"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "reporting-service",
+      "type": "service",
+      "language": "python",
+      "description": "Analytics and reporting service",
+      "provides": [
+        "GET /reports/users",
+        "GET /reports/orders"
+      ],
+      "depends_on": [
+        {
+          "repo": "database-schemas",
+          "type": "shared_schema",
+          "confidence": 1.0
+        },
+        {
+          "repo": "backend-api",
+          "type": "api_consumer",
+          "confidence": 0.8,
+          "uses": [
+            "GET /users/:id",
+            "GET /orders"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "auth-lib",
+      "type": "library",
+      "language": "python",
+      "description": "Shared authentication library",
+      "provides": [
+        "authenticate()",
+        "validate_token()",
+        "hash_password()"
+      ],
+      "depends_on": []
+    },
+    {
+      "name": "database-schemas",
+      "type": "shared_schema",
+      "language": "sql",
+      "description": "Shared database schemas and migrations",
+      "provides": [
+        "users table",
+        "orders table",
+        "auth_tokens table"
+      ],
+      "depends_on": []
+    },
+    {
+      "name": "design-system",
+      "type": "library",
+      "language": "typescript",
+      "description": "Shared UI components",
+      "provides": [
+        "Button",
+        "Input",
+        "Modal",
+        "Card"
+      ],
+      "depends_on": []
+    }
+  ],
+  "dependency_graph": {
+    "backend-api": {
+      "depends_on": ["auth-lib", "database-schemas"],
+      "used_by": ["frontend-app", "mobile-app", "reporting-service"]
+    },
+    "frontend-app": {
+      "depends_on": ["backend-api", "design-system"],
+      "used_by": []
+    },
+    "mobile-app": {
+      "depends_on": ["backend-api"],
+      "used_by": []
+    },
+    "reporting-service": {
+      "depends_on": ["database-schemas", "backend-api"],
+      "used_by": []
+    },
+    "auth-lib": {
+      "depends_on": [],
+      "used_by": ["backend-api"]
+    },
+    "database-schemas": {
+      "depends_on": [],
+      "used_by": ["backend-api", "reporting-service"]
+    },
+    "design-system": {
+      "depends_on": [],
+      "used_by": ["frontend-app"]
+    }
+  }
+}
+
