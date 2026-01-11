@@ -1,10 +1,11 @@
 # Multi-Repository Impact Analyzer 🔍
 
-> **An intelligent, LLM-powered system for automated impact analysis across multi-repository systems using LangGraph and GPT-4.**
+> **An intelligent, LLM-powered system for automated impact analysis across multi-repository systems using LangGraph, Groq, and OpenAI.**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-latest-green.svg)](https://github.com/langchain-ai/langgraph)
-[![OpenAI GPT-4](https://img.shields.io/badge/OpenAI-GPT--4-orange.svg)](https://openai.com/)
+[![Groq](https://img.shields.io/badge/Groq-Free-brightgreen.svg)](https://groq.com/)
+[![OpenAI](https://img.shields.io/badge/OpenAI-GPT--4-orange.svg)](https://openai.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -96,13 +97,16 @@ graph LR
 
 - Python 3.11+
 - GitHub Personal Access Token
-- OpenAI API Key (GPT-4 access)
+- **LLM API Key** (choose one):
+  - **Groq API Key** (FREE, recommended) - Get it at [console.groq.com](https://console.groq.com/)
+  - OR OpenAI API Key (requires credits) - Get it at [platform.openai.com](https://platform.openai.com/)
 
 ### Installation
 
 ```bash
 # Clone the repository
-cd /home/messx/Projects/multi-repo-impact-analyzer
+git clone https://github.com/messX/multi-repo-impact-analyzer.git
+cd multi-repo-impact-analyzer
 
 # Create virtual environment
 python3 -m venv venv
@@ -113,23 +117,52 @@ pip install -r requirements.txt
 
 # Configure API keys
 cp .env.example .env
-# Edit .env and add:
-#   GITHUB_TOKEN=your_github_token
-#   OPENAI_API_KEY=your_openai_key
+# Edit .env and add your keys:
 ```
+
+**Option 1: Using Groq (FREE & Fast!)** ⚡
+```bash
+# .env file
+GITHUB_TOKEN=your_github_token_here
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+**Option 2: Using OpenAI**
+```bash
+# .env file
+GITHUB_TOKEN=your_github_token_here
+OPENAI_API_KEY=your_openai_api_key_here
+```
+
+**Note:** If both keys are set, Groq will be used by default (it's free and faster!).
 
 ### Usage
 
 ```bash
 # Analyze a pull request
-python -m src.main analyze https://github.com/owner/repo/pull/123
+python -m src.main analyze --pr-url https://github.com/owner/repo/pull/123
 
-# Save report to JSON file
-python -m src.main analyze https://github.com/owner/repo/pull/123 --output report.json
+# Save report to custom directory
+python -m src.main analyze --pr-url https://github.com/owner/repo/pull/123 --output custom-dir/
+
+# Output both console and JSON
+python -m src.main analyze --pr-url https://github.com/owner/repo/pull/123 --format both
+
+# Check environment setup
+python -m src.main check-env
 
 # Check version
 python -m src.main version
 ```
+
+### 🆓 Why Groq?
+
+- **100% FREE** - No credit card required
+- **10x Faster** than OpenAI GPT-4
+- **Excellent Quality** - Uses Llama 3.3 70B model
+- **Generous Limits** - 14,400 requests/day on free tier
+
+[Get your free Groq API key →](https://console.groq.com/)
 
 ---
 

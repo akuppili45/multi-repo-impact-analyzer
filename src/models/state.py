@@ -175,14 +175,17 @@ class ImpactReport(BaseModel):
     
     def to_console_output(self) -> str:
         """Generate human-readable console output"""
+        # Use string keys since risk_level is stored as string (use_enum_values=True)
         risk_emoji = {
-            RiskLevel.LOW: "🟢",
-            RiskLevel.MEDIUM: "🟡",
-            RiskLevel.HIGH: "🔴",
-            RiskLevel.CRITICAL: "🔴🔴"
+            "low": "🟢",
+            "medium": "🟡",
+            "high": "🔴",
+            "critical": "🔴🔴"
         }
         
-        emoji = risk_emoji.get(self.impact_assessment.risk_level, "⚪")
+        # risk_level is stored as string, so use it directly
+        risk_str = str(self.impact_assessment.risk_level).lower()
+        emoji = risk_emoji.get(risk_str, "⚪")
         
         output = []
         output.append("\n" + "="*60)
@@ -193,7 +196,7 @@ class ImpactReport(BaseModel):
         output.append(f"PR Number: #{self.pr_number}")
         output.append(f"Analyzed: {self.analyzed_at.strftime('%Y-%m-%d %H:%M:%S')}")
         
-        output.append(f"\n{emoji} RISK LEVEL: {self.impact_assessment.risk_level.upper()}")
+        output.append(f"\n{emoji} RISK LEVEL: {risk_str.upper()}")
         output.append(f"Impact Score: {self.impact_assessment.impact_score:.1f}/10")
         
         output.append("\n📝 CHANGED COMPONENTS:")
@@ -206,7 +209,9 @@ class ImpactReport(BaseModel):
         output.append("\n🔗 AFFECTED REPOSITORIES:")
         if self.dependency_info.reverse_dependencies:
             for dep in self.dependency_info.reverse_dependencies:
-                output.append(f"  • {dep.repo_name} ({dep.dependency_type})")
+                # dependency_type is stored as string (use_enum_values=True)
+                dep_type = str(dep.dependency_type) if dep.dependency_type else "unknown"
+                output.append(f"  • {dep.repo_name} ({dep_type})")
         else:
             output.append("  • None detected")
         

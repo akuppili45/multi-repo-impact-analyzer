@@ -3,6 +3,9 @@ langgraph>=0.0.40
 langchain>=0.1.0
 langchain-openai>=0.0.5
 
+# LLM Providers
+groq>=1.0.0  # Free alternative to OpenAI
+
 # GitHub API
 PyGithub>=2.1.1
 requests>=2.31.0

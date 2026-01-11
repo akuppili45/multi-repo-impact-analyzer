@@ -381,15 +381,22 @@ class ImpactAssessor:
             for comp in state.change_info.changed_components[:5]
         ])
         
-        services_text = ", ".join(state.dependency_info.reverse_dependencies[:5])
+        # Convert Dependency objects to repo names
+        services_text = ", ".join([
+            dep.repo_name if isinstance(dep, object) and hasattr(dep, 'repo_name') else str(dep)
+            for dep in state.dependency_info.reverse_dependencies[:5]
+        ])
         if len(state.dependency_info.reverse_dependencies) > 5:
             services_text += f" and {len(state.dependency_info.reverse_dependencies) - 5} more"
+        
+        # Handle risk_level being either enum or string
+        risk_text = risk_level.value.upper() if hasattr(risk_level, 'value') else str(risk_level).upper()
         
         prompt = f"""A code change is being deployed with the following characteristics:
 
 PR: {state.pr_title}
 Repository: {state.repo_owner}/{state.repo_name}
-Risk Level: {risk_level.value.upper()}
+Risk Level: {risk_text}
 Breaking Changes: {breaking}
 Affected Repositories: {affected}
 

@@ -153,9 +153,13 @@ class AnalysisWorkflow:
             result = self.impact_assessor.analyze(state)
             
             if result.impact_assessment:
+                # Handle risk_level being either enum or string
+                risk = (result.impact_assessment.risk_level.value 
+                       if hasattr(result.impact_assessment.risk_level, 'value') 
+                       else str(result.impact_assessment.risk_level))
                 logger.info(
                     f"✓ Impact assessment complete: "
-                    f"risk={result.impact_assessment.risk_level.value}, "
+                    f"risk={risk}, "
                     f"score={result.impact_assessment.impact_score:.1f}"
                 )
             else:
@@ -186,11 +190,26 @@ class AnalysisWorkflow:
         initial_state = create_initial_state(pr_url)
         
         try:
-            # Run the workflow
-            final_state = self.app.invoke(initial_state)
+            # Run the workflow (LangGraph returns dict)
+            result = self.app.invoke(initial_state)
+            
+            # Convert dict back to AnalysisState if needed
+            if isinstance(result, dict):
+                try:
+                    final_state = AnalysisState(**result)
+                except Exception as conv_error:
+                    logger.error(f"Failed to convert result dict to AnalysisState: {conv_error}")
+                    import traceback
+                    traceback.print_exc()
+                    # Return the result as-is and hope it works
+                    final_state = result if hasattr(result, 'completed_at') else initial_state
+                    final_state.add_error(f"State conversion error: {conv_error}")
+            else:
+                final_state = result
             
             # Mark completion time
-            final_state.completed_at = datetime.now()
+            if hasattr(final_state, 'completed_at'):
+                final_state.completed_at = datetime.now()
             
             # Log summary
             self._log_summary(final_state)
@@ -199,6 +218,8 @@ class AnalysisWorkflow:
             
         except Exception as e:
             logger.error(f"Workflow execution failed: {e}")
+            import traceback
+            traceback.print_exc()
             initial_state.add_error(f"Workflow error: {e}")
             initial_state.completed_at = datetime.now()
             return initial_state
@@ -230,7 +251,11 @@ class AnalysisWorkflow:
             logger.info(f"  - Breaking changes: {state.change_info.has_breaking_changes}")
             logger.info(f"  - Affected repositories: {state.dependency_info.total_affected_repos}")
             logger.info(f"  - Impact score: {state.impact_assessment.impact_score:.1f}/10")
-            logger.info(f"  - Risk level: {state.impact_assessment.risk_level.value.upper()}")
+            # Handle risk_level being either enum or string
+            risk = (state.impact_assessment.risk_level.value 
+                   if hasattr(state.impact_assessment.risk_level, 'value') 
+                   else str(state.impact_assessment.risk_level))
+            logger.info(f"  - Risk level: {risk.upper()}")
         else:
             logger.warning("⚠ Analysis incomplete - some agents failed")
         
@@ -259,7 +284,7 @@ def create_workflow(
 # Convenience function for quick workflow creation
 def create_workflow_from_clients(
     github_token: str = None,
-    openai_key: str = None,
+    llm_api_key: str = None,
     dependency_graph_path: str = None
 ) -> AnalysisWorkflow:
     """
@@ -267,7 +292,7 @@ def create_workflow_from_clients(
     
     Args:
         github_token: GitHub API token
-        openai_key: OpenAI API key
+        llm_api_key: LLM API key (Groq or OpenAI). If None, auto-detects from env vars
         dependency_graph_path: Path to dependency graph JSON
     
     Returns:
@@ -277,17 +302,17 @@ def create_workflow_from_clients(
     from src.agents.dependency_mapper import create_dependency_mapper
     from src.agents.impact_assessor import create_impact_assessor
     
-    # Create agents
-    change_analyzer = create_change_analyzer(github_token, openai_key)
-    dependency_mapper = create_dependency_mapper(github_token, openai_key, dependency_graph_path)
-    impact_assessor = create_impact_assessor(openai_key)
+    # Create agents (pass None to let LLMClient auto-detect provider)
+    change_analyzer = create_change_analyzer(github_token, llm_api_key)
+    dependency_mapper = create_dependency_mapper(github_token, llm_api_key, dependency_graph_path)
+    impact_assessor = create_impact_assessor(llm_api_key)
     
     # Create workflow
     return create_workflow(change_analyzer, dependency_mapper, impact_assessor)
 
 
 # Simple interface for running analysis
-def analyze_pr(pr_url: str, github_token: str = None, openai_key: str = None) -> AnalysisState:
+def analyze_pr(pr_url: str, github_token: str = None, llm_api_key: str = None) -> AnalysisState:
     """
     Simple one-line interface to analyze a PR.
     
@@ -300,11 +325,11 @@ def analyze_pr(pr_url: str, github_token: str = None, openai_key: str = None) ->
     Args:
         pr_url: GitHub PR URL
         github_token: GitHub API token (optional, reads from env)
-        openai_key: OpenAI API key (optional, reads from env)
+        llm_api_key: LLM API key for Groq or OpenAI (optional, auto-detects from env)
     
     Returns:
         Final AnalysisState with all results
     """
-    workflow = create_workflow_from_clients(github_token, openai_key)
+    workflow = create_workflow_from_clients(github_token, llm_api_key)
     return workflow.run(pr_url)
 

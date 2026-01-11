@@ -21,8 +21,7 @@ class LoginResponse(BaseModel):
     """Login response model"""
     token: str
     user_id: int
-    # NOTE: If we add 'email_verified: bool' as required field,
-    # it would be a BREAKING CHANGE affecting frontend and mobile apps!
+    email_verified: bool  # BREAKING CHANGE: Required field affects all clients!
 
 
 class User(BaseModel):
@@ -46,9 +45,10 @@ async def login(request: LoginRequest):
     
     Returns JWT token on successful authentication.
     
-    BREAKING CHANGE SCENARIO:
-    If we add a required field like 'email_verified' to LoginResponse,
-    all clients (frontend-app, mobile-app) must be updated!
+    ⚠️ BREAKING CHANGE: Added required 'email_verified' field!
+    - frontend-app MUST update LoginResponse type definition
+    - mobile-app MUST update LoginResponse type definition
+    - Old clients will break if they don't handle this field
     """
     # Mock authentication logic
     user = None
@@ -67,7 +67,8 @@ async def login(request: LoginRequest):
     # For demo: just return mock token
     return LoginResponse(
         token=f"jwt_token_for_user_{user['id']}",
-        user_id=user["id"]
+        user_id=user["id"],
+        email_verified=True  # BREAKING: All clients must handle this field!
     )
 
 

@@ -19,9 +19,13 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.panel import Panel
 from rich.table import Table
 from rich import box
+from dotenv import load_dotenv
 
 from src.workflows.analysis_workflow import create_workflow_from_clients
 from src.models.state import AnalysisState
+
+# Load environment variables from .env file
+load_dotenv()
 
 
 # Initialize rich console for beautiful output
@@ -84,9 +88,8 @@ def cli():
     help='GitHub API token (or set GITHUB_TOKEN env var)'
 )
 @click.option(
-    '--openai-key',
-    envvar='OPENAI_API_KEY',
-    help='OpenAI API key (or set OPENAI_API_KEY env var)'
+    '--llm-api-key',
+    help='LLM API key (Groq or OpenAI). Reads from GROQ_API_KEY or OPENAI_API_KEY env vars'
 )
 def analyze(
     pr_url: str,
@@ -94,7 +97,7 @@ def analyze(
     format: str,
     verbose: bool,
     github_token: Optional[str],
-    openai_key: Optional[str]
+    llm_api_key: Optional[str]
 ):
     """
     Analyze a GitHub pull request for cross-repository impact.
@@ -104,17 +107,24 @@ def analyze(
     """
     setup_logging(verbose)
     
-    # Check for required API keys
-    if not openai_key:
-        console.print("[red]❌ Error: OPENAI_API_KEY not set[/red]")
-        console.print("Set it via environment variable or --openai-key flag")
+    # Check for LLM API keys (Groq or OpenAI)
+    groq_key = llm_api_key or os.getenv('GROQ_API_KEY')
+    openai_key = llm_api_key or os.getenv('OPENAI_API_KEY')
+    
+    if not groq_key and not openai_key:
+        console.print("[red]❌ Error: No LLM API key found[/red]")
+        console.print("Set GROQ_API_KEY or OPENAI_API_KEY environment variable")
+        console.print("Or use --llm-api-key flag")
         sys.exit(1)
+    
+    # Determine which provider is being used
+    llm_provider = "Groq" if groq_key else "OpenAI"
     
     # Welcome message
     console.print()
     console.print(Panel.fit(
         "[bold cyan]Multi-Repository Impact Analyzer[/bold cyan]\n"
-        "Powered by GPT-4 and LangGraph",
+        f"Powered by {llm_provider} LLM and LangGraph",
         border_style="cyan"
     ))
     console.print()
@@ -134,7 +144,8 @@ def analyze(
         ) as progress:
             
             task = progress.add_task("Initializing workflow...", total=None)
-            workflow = create_workflow_from_clients(github_token, openai_key)
+            # Pass None to let LLMClient auto-detect Groq or OpenAI from env vars
+            workflow = create_workflow_from_clients(github_token, None)
             progress.update(task, completed=True)
         
         console.print("[green]✓[/green] Workflow initialized")
@@ -221,7 +232,10 @@ def display_results_console(state: AnalysisState):
         'critical': 'bold red'
     }
     
-    risk = state.impact_assessment.risk_level.value
+    # Handle risk_level being either enum or string (use_enum_values=True)
+    risk = (state.impact_assessment.risk_level.value 
+           if hasattr(state.impact_assessment.risk_level, 'value') 
+           else str(state.impact_assessment.risk_level)).lower()
     color = risk_color.get(risk, 'white')
     
     console.print(Panel.fit(
@@ -255,8 +269,10 @@ def display_results_console(state: AnalysisState):
         table.add_column("Breaking", style="red")
         
         for comp in state.change_info.changed_components[:10]:
+            # Handle type being either enum or string
+            comp_type = comp.type.value if hasattr(comp.type, 'value') else str(comp.type)
             table.add_row(
-                comp.type.value,
+                comp_type,
                 comp.name,
                 "⚠️ Yes" if comp.is_breaking else "No"
             )
@@ -272,9 +288,11 @@ def display_results_console(state: AnalysisState):
         table.add_column("Confidence", justify="right")
         
         for dep in state.dependency_info.reverse_dependencies[:10]:
+            # Handle dependency_type being either enum or string
+            dep_type = dep.dependency_type.value if hasattr(dep.dependency_type, 'value') else str(dep.dependency_type)
             table.add_row(
                 dep.repo_name,
-                dep.dependency_type.value,
+                dep_type,
                 f"{dep.confidence:.0%}"
             )
         
@@ -345,10 +363,13 @@ def check():
     
     # Check API keys
     github_token = os.getenv("GITHUB_TOKEN")
+    groq_key = os.getenv("GROQ_API_KEY")
     openai_key = os.getenv("OPENAI_API_KEY")
     
     checks.append(("GitHub Token", "Set" if github_token else "Not set", bool(github_token)))
+    checks.append(("Groq API Key", "Set (Free)" if groq_key else "Not set", bool(groq_key)))
     checks.append(("OpenAI API Key", "Set" if openai_key else "Not set", bool(openai_key)))
+    checks.append(("LLM Provider", "✓ Available" if (groq_key or openai_key) else "✗ None set", bool(groq_key or openai_key)))
     
     # Check dependencies
     try:
