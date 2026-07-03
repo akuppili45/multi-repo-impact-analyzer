@@ -57,19 +57,19 @@ ORDERS_DB = {
 
 
 @router.get("/", response_model=List[OrderResponse])
-async def list_orders(user_id: Optional[int] = None):
+async def list_orders(user_id: Optional[int] = None, limit: int = 10, offset: int = 0):
     """
-    List orders, optionally filtered by user
-    
+    List orders, optionally filtered by user, with pagination.
+
     CONSUMER: frontend-app shows order history
     CONSUMER: mobile-app shows order history
     """
     orders = list(ORDERS_DB.values())
-    
+
     if user_id:
         orders = [o for o in orders if o["user_id"] == user_id]
-    
-    return [OrderResponse(**o) for o in orders]
+
+    return [OrderResponse(**o) for o in orders[offset:offset + limit]]
 
 
 @router.get("/{order_id}", response_model=OrderResponse)
