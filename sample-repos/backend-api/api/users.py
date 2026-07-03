@@ -16,8 +16,7 @@ class UserResponse(BaseModel):
     id: int
     email: str
     created_at: datetime
-    # NON-BREAKING: Adding optional fields like 'last_login_at' is safe
-    # last_login_at: Optional[datetime] = None
+    last_login_at: Optional[datetime] = None
 
 
 class CreateUserRequest(BaseModel):
@@ -33,8 +32,8 @@ class UpdateUserRequest(BaseModel):
 
 # Mock user database
 USERS_DB = {
-    1: {"id": 1, "email": "user@example.com", "created_at": datetime.now()},
-    2: {"id": 2, "email": "admin@example.com", "created_at": datetime.now()},
+    1: {"id": 1, "email": "user@example.com", "created_at": datetime.now(), "last_login_at": datetime.now()},
+    2: {"id": 2, "email": "admin@example.com", "created_at": datetime.now(), "last_login_at": None},
 }
 
 
